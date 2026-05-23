@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام المكتبة - إدارة متكاملة</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: #f0f2f5; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; background: white; border-radius: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); overflow: hidden; }
+        .library-header { background: #2c3e50; padding: 15px 25px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; border-bottom: 2px solid #3498db; }
+        .logo h2 { color: white; display: flex; align-items: center; gap: 10px; }
+        .live-clock { background: #1e2a36; padding: 8px 20px; border-radius: 60px; text-align: center; color: #ecf0f1; }
+        .live-clock .time { font-size: 1.6rem; font-weight: bold; font-family: monospace; direction: ltr; }
+        .tabs { display: flex; flex-wrap: wrap; background: #2c3e50; gap: 5px; padding: 10px 20px 0 20px; }
+        .tab-btn { background: #34495e; border: none; padding: 12px 18px; font-weight: bold; color: #ecf0f1; cursor: pointer; border-radius: 16px 16px 0 0; transition: 0.2s; display: flex; align-items: center; gap: 8px; }
+        .tab-btn.active { background: white; color: #2c3e50; }
+        .tab-content { display: none; padding: 25px; animation: fade 0.2s ease; }
+        .tab-content.active { display: block; }
+        .card { background: #fff; border-radius: 20px; padding: 20px; margin-bottom: 25px; border: 1px solid #e9ecef; }
+        .card-header { font-size: 1.4rem; font-weight: bold; margin-bottom: 15px; border-right: 5px solid #3498db; padding-right: 15px; }
+        .form-grid { display: flex; flex-wrap: wrap; gap: 15px; align-items: flex-end; margin-bottom: 20px; }
+        .input-group { flex: 1; min-width: 160px; }
+        .input-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: #2c3e50; }
+        .input-group input, .input-group select { width: 100%; padding: 10px 12px; border: 1px solid #ced4da; border-radius: 12px; }
+        .input-group input[type="file"] { padding: 5px; }
+        button { background: #3498db; border: none; color: white; padding: 10px 20px; border-radius: 40px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: 0.2s; }
+        button:hover { background: #2980b9; transform: translateY(-1px); }
+        button.warning { background: #f39c12; }
+        button.success { background: #27ae60; }
+        button.danger { background: #e74c3c; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; display: block; overflow-x: auto; }
+        th, td { border-bottom: 1px solid #ecf0f1; padding: 12px 8px; text-align: center; vertical-align: middle; }
+        th { background: #f8f9fa; }
+        .book-cover { width: 50px; height: 60px; object-fit: cover; border-radius: 6px; }
+        .actions i { margin: 0 5px; cursor: pointer; font-size: 1.2rem; }
+        .fa-edit { color: #3498db; }
+        .fa-trash-alt { color: #e74c3c; }
+        .badge { background: #ecf0f1; padding: 4px 12px; border-radius: 30px; }
+        .toast { position: fixed; bottom: 20px; left: 20px; background: #2c3e50; color: white; padding: 12px 25px; border-radius: 50px; z-index: 1000; }
+        .filter-bar { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; align-items: center; }
+        .filter-bar input { flex: 2; padding: 8px 12px; border-radius: 40px; border: 1px solid #ccc; }
+        @media (max-width: 700px) { .tabs { justify-content: center; } .tab-btn { padding: 8px 12px; } .form-grid { flex-direction: column; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="library-header">
+        <div class="logo"><h2><i class="fas fa-book-open"></i> مكتبة النور</h2></div>
+        <div class="live-clock"><div class="time" id="clockTime">--:--:--</div><div class="date" id="clockDate"></div></div>
+    </div>
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="students"><i class="fas fa-user-graduate"></i> الطلاب</button>
+        <button class="tab-btn" data-tab="workers"><i class="fas fa-briefcase"></i> العمال</button>
+        <button class="tab-btn" data-tab="books"><i class="fas fa-book"></i> الكتب</button>
+        <button class="tab-btn" data-tab="borrow"><i class="fas fa-hand-holding-heart"></i> إعارة جديدة</button>
+        <button class="tab-btn" data-tab="history"><i class="fas fa-history"></i> السجل</button>
+        <button class="tab-btn" data-tab="admin"><i class="fas fa-cogs"></i> فوج / اختصاص</button>
+    </div>
+
+    <!-- الطلاب (مع رقم خاص ورقم هاتف) -->
+    <div id="students" class="tab-content active">
+        <div class="card">
+            <div class="card-header">إدارة الطلاب</div>
+            <div class="form-grid">
+                <div class="input-group"><label>الاسم الكامل</label><input type="text" id="studentName" placeholder="أحمد"></div>
+                <div class="input-group"><label>الفوج</label><select id="studentGroupSelect"></select></div>
+                <div class="input-group"><label>رقم الهاتف</label><input type="tel" id="studentPhone" placeholder="05xxxxxxxx"></div>
+                <button id="addStudentBtn"><i class="fas fa-plus"></i> إضافة طالب</button>
+            </div>
+            <div class="filter-bar"><input type="text" id="filterStudent" placeholder="بحث بالاسم/الرقم/الهاتف"><button id="resetFilterStudent" class="warning">إعادة ضبط</button></div>
+            <table id="studentsTable"><thead><tr><th>#</th><th>الرقم الخاص</th><th>الاسم</th><th>الفوج</th><th>الهاتف</th><th>إجراءات</th></tr></thead><tbody></tbody></table>
+        </div>
+    </div>
+
+    <!-- العمال -->
+    <div id="workers" class="tab-content">
+        <div class="card">
+            <div class="card-header">إدارة العمال</div>
+            <div class="form-grid">
+                <div class="input-group"><label>الاسم الكامل</label><input type="text" id="workerName" placeholder="خالد"></div>
+                <div class="input-group"><label>الاختصاص</label><select id="workerSpecialtySelect"></select></div>
+                <button id="addWorkerBtn"><i class="fas fa-plus"></i> إضافة عامل</button>
+            </div>
+            <div class="filter-bar"><input type="text" id="filterWorker" placeholder="بحث بالاسم/الاختصاص"><button id="resetFilterWorker" class="warning">إعادة ضبط</button></div>
+            <table id="workersTable"><thead><tr><th>#</th><th>الاسم</th><th>الاختصاص</th><th>إجراءات</th></tr></thead><tbody></tbody></table>
+        </div>
+    </div>
+
+    <!-- الكتب (مع صورة) -->
+    <div id="books" class="tab-content">
+        <div class="card">
+            <div class="card-header">إدارة الكتب</div>
+            <div class="form-grid">
+                <div class="input-group"><label>العنوان</label><input type="text" id="bookTitle" placeholder="مقدمة في البرمجة"></div>
+                <div class="input-group"><label>المؤلف</label><input type="text" id="bookAuthor" placeholder="جون دو"></div>
+                <div class="input-group"><label>الرقم الخاص</label><input type="text" id="bookCode" placeholder="BK-001"></div>
+                <div class="input-group"><label>صورة الغلاف</label><input type="file" id="bookImage" accept="image/*"></div>
+                <button id="addBookBtn"><i class="fas fa-plus"></i> إضافة كتاب</button>
+            </div>
+            <div class="filter-bar"><input type="text" id="filterBook" placeholder="بحث..."><button id="resetFilterBook" class="warning">إعادة ضبط</button></div>
+            <table id="booksTable"><thead><tr><th>#</th><th>الغلاف</th><th>الرقم</th><th>العنوان</th><th>المؤلف</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody></tbody></table>
+        </div>
+    </div>
+
+    <!-- الإعارة -->
+    <div id="borrow" class="tab-content">
+        <div class="card">
+            <div class="card-header">استعارة كتاب</div>
+            <div class="form-grid">
+                <div class="input-group"><label>نوع المستعير</label><select id="borrowerType"><option value="student">طالب</option><option value="worker">عامل</option></select></div>
+                <div class="input-group"><label>الفوج / الاختصاص</label><select id="groupSpecialtySelect"></select></div>
+                <div class="input-group"><label>المستعير</label><select id="personSelect"></select></div>
+                <div class="input-group"><label>الكتاب المتاح</label><select id="bookSelect"></select></div>
+                <button id="confirmBorrowBtn" class="success"><i class="fas fa-check"></i> تأكيد الإعارة</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- السجل والتقارير -->
+    <div id="history" class="tab-content">
+        <div class="card">
+            <div class="card-header">سجل الإعارات</div>
+            <div class="filter-bar">
+                <input type="text" id="historyFilter" placeholder="بحث...">
+                <button id="printDailyReport" class="success"><i class="far fa-calendar-day"></i> يومي</button>
+                <button id="printWeeklyReport" class="success"><i class="fas fa-calendar-week"></i> أسبوعي</button>
+                <button id="printMonthlyReport" class="success"><i class="fas fa-calendar-alt"></i> شهري</button>
+                <button id="printYearlyReport" class="success"><i class="fas fa-calendar"></i> سنوي</button>
+            </div>
+            <table id="borrowingsTable"><thead><tr><th>#</th><th>الكتاب</th><th>المستعير</th><th>تاريخ الإعارة</th><th>تاريخ الإرجاع</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody></tbody></table>
+        </div>
+    </div>
+
+    <!-- تبويب إدارة الفوج والاختصاص -->
+    <div id="admin" class="tab-content">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-layer-group"></i> إدارة الفوج (للطلاب)</div>
+            <div class="form-grid">
+                <div class="input-group"><label>اسم الفوج الجديد</label><input type="text" id="newGroupName" placeholder="مثال: علوم الحاسوب"></div>
+                <button id="addGroupBtn"><i class="fas fa-plus"></i> إضافة فوج</button>
+            </div>
+            <table id="groupsTable"><thead><tr><th>#</th><th>اسم الفوج</th><th>إجراءات</th></tr></thead><tbody></tbody></table>
+        </div>
+        <div class="card">
+            <div class="card-header"><i class="fas fa-wrench"></i> إدارة الاختصاص (للعمال)</div>
+            <div class="form-grid">
+                <div class="input-group"><label>اسم الاختصاص الجديد</label><input type="text" id="newSpecialtyName" placeholder="مثال: مكتبي"></div>
+                <button id="addSpecialtyBtn"><i class="fas fa-plus"></i> إضافة اختصاص</button>
+            </div>
+            <table id="specialtiesTable"><thead><tr><th>#</th><th>اسم الاختصاص</th><th>إجراءات</th></tr></thead><tbody></tbody></table>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- هياكل البيانات ---
+    let students = [];      // { id, uniqueNumber, name, groupId, phone }
+    let workers = [];       // { id, name, specialtyId }
+    let books = [];         // { id, code, title, author, available, image }
+    let borrowings = [];    // { id, bookId, borrowerType, borrowerId, borrowDate, returnDate }
+    let groups = [];        // { id, name }
+    let specialties = [];   // { id, name }
+
+    // دوال مساعدة
+    function formatDate(dateInput) {
+        let d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+        if (isNaN(d.getTime())) return 'تاريخ غير صالح';
+        return `${d.getFullYear()}/${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`;
+    }
+
+    function generateUniqueNumber() {
+        return Math.floor(100000 + Math.random() * 900000).toString();
+    }
+
+    function loadData() {
+        groups = JSON.parse(localStorage.getItem('lib_groups') || '[{"id":1,"name":"علوم الحاسوب"},{"id":2,"name":"الرياضيات"}]');
+        specialties = JSON.parse(localStorage.getItem('lib_specialties') || '[{"id":1,"name":"مكتبي"},{"id":2,"name":"مشرف تقني"}]');
+        students = JSON.parse(localStorage.getItem('lib_students') || '[]');
+        workers = JSON.parse(localStorage.getItem('lib_workers') || '[]');
+        books = JSON.parse(localStorage.getItem('lib_books') || '[]');
+        borrowings = JSON.parse(localStorage.getItem('lib_borrowings') || '[]');
+        books = books.map(b => ({ ...b, available: b.available !== undefined ? b.available : true, image: b.image || '' }));
+        syncBookAvailability();
+    }
+
+    function syncBookAvailability() {
+        books.forEach(book => book.available = true);
+        borrowings.filter(b => !b.returnDate).forEach(bor => {
+            let book = books.find(bk => bk.id === bor.bookId);
+            if (book) book.available = false;
+        });
+        saveAll();
+    }
+
+    function saveAll() {
+        localStorage.setItem('lib_groups', JSON.stringify(groups));
+        localStorage.setItem('lib_specialties', JSON.stringify(specialties));
+        localStorage.setItem('lib_students', JSON.stringify(students));
+        localStorage.setItem('lib_workers', JSON.stringify(workers));
+        localStorage.setItem('lib_books', JSON.stringify(books));
+        localStorage.setItem('lib_borrowings', JSON.stringify(borrowings));
+    }
+
+    function showToast(msg, type = 'info') {
+        let toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.innerHTML = `<i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-info-circle'}"></i> ${msg}`;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 2500);
+    }
+
+    function escapeHtml(str) { if (!str) return ''; return str.replace(/[&<>]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;'})[m]); }
+
+    // تحديث القوائم المنسدلة
+    function updateGroupsSelects() {
+        let select = document.getElementById('studentGroupSelect');
+        if (select) {
+            select.innerHTML = groups.map(g => `<option value="${g.id}">${escapeHtml(g.name)}</option>`).join('');
+        }
+    }
+    function updateSpecialtiesSelects() {
+        let select = document.getElementById('workerSpecialtySelect');
+        if (select) {
+            select.innerHTML = specialties.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+        }
+    }
+
+    // عرض جداول الإدارة (الفوج والاختصاص)
+    function renderGroupsTable() {
+        let tbody = document.querySelector('#groupsTable tbody');
+        tbody.innerHTML = groups.map((g, idx) => `
+            <tr>
+                <td>${idx+1}</td>
+                <td>${escapeHtml(g.name)}</td>
+                <td class="actions">
+                    <i class="fas fa-edit" onclick="editGroup(${g.id})"></i>
+                    <i class="fas fa-trash-alt" onclick="deleteGroup(${g.id})"></i>
+                </td>
+            </tr>
+        `).join('');
+    }
+    function renderSpecialtiesTable() {
+        let tbody = document.querySelector('#specialtiesTable tbody');
+        tbody.innerHTML = specialties.map((s, idx) => `
+            <tr>
+                <td>${idx+1}</td>
+                <td>${escapeHtml(s.name)}</td>
+                <td class="actions">
+                    <i class="fas fa-edit" onclick="editSpecialty(${s.id})"></i>
+                    <i class="fas fa-trash-alt" onclick="deleteSpecialty(${s.id})"></i>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    window.editGroup = (id) => {
+        let group = groups.find(g => g.id === id);
+        if (!group) return;
+        let newName = prompt('تعديل اسم الفوج', group.name);
+        if (newName && newName.trim()) {
+            group.name = newName.trim();
+            saveAll();
+            renderGroupsTable();
+            renderStudentsTable(document.getElementById('filterStudent').value);
+            updateGroupsSelects();
+            refreshBorrowUI();
+            showToast('تم تعديل الفوج', 'success');
+        }
+    };
+    window.deleteGroup = (id) => {
+        let group = groups.find(g => g.id === id);
+        if (!group) return;
+        if (students.some(s => s.groupId === id)) {
+            showToast('لا يمكن حذف فوج مرتبط بطلاب', 'danger');
+            return;
+        }
+        if (confirm(`حذف الفوج "${group.name}"؟`)) {
+            groups = groups.filter(g => g.id !== id);
+            saveAll();
+            renderGroupsTable();
+            updateGroupsSelects();
+            showToast('تم حذف الفوج', 'success');
+        }
+    };
+    window.editSpecialty = (id) => {
+        let spec = specialties.find(s => s.id === id);
+        if (!spec) return;
+        let newName = prompt('تعديل اسم الاختصاص', spec.name);
+        if (newName && newName.trim()) {
+            spec.name = newName.trim();
+            saveAll();
+            renderSpecialtiesTable();
+            renderWorkersTable(document.getElementById('filterWorker').value);
+            updateSpecialtiesSelects();
+            refreshBorrowUI();
+            showToast('تم تعديل الاختصاص', 'success');
+        }
+    };
+    window.deleteSpecialty = (id) => {
+        let spec = specialties.find(s => s.id === id);
+        if (!spec) return;
+        if (workers.some(w => w.specialtyId === id)) {
+            showToast('لا يمكن حذف اختصاص مرتبط بعمال', 'danger');
+            return;
+        }
+        if (confirm(`حذف الاختصاص "${spec.name}"؟`)) {
+            specialties = specialties.filter(s => s.id !== id);
+            saveAll();
+            renderSpecialtiesTable();
+            updateSpecialtiesSelects();
+            showToast('تم حذف الاختصاص', 'success');
+        }
+    };
+
+    // عرض جداول الطلاب والعمال والكتب والإعارات
+    function renderStudentsTable(filter = '') {
+        let filtered = students.filter(s => s.name.includes(filter) || s.uniqueNumber.includes(filter) || s.phone.includes(filter));
+        let tbody = document.querySelector('#studentsTable tbody');
+        tbody.innerHTML = filtered.map((s, idx) => {
+            let groupName = groups.find(g => g.id === s.groupId)?.name || 'غير محدد';
+            return `<tr>
+                <td>${idx+1}</td>
+                <td>${escapeHtml(s.uniqueNumber)}</td>
+                <td>${escapeHtml(s.name)}</td>
+                <td>${escapeHtml(groupName)}</td>
+                <td>${escapeHtml(s.phone)}</td>
+                <td class="actions"><i class="fas fa-edit" onclick="editStudent(${s.id})"></i> <i class="fas fa-trash-alt" onclick="deleteStudent(${s.id})"></i></td>
+            </tr>`;
+        }).join('');
+    }
+
+    function renderWorkersTable(filter = '') {
+        let filtered = workers.filter(w => w.name.includes(filter));
+        let tbody = document.querySelector('#workersTable tbody');
+        tbody.innerHTML = filtered.map((w, idx) => {
+            let specName = specialties.find(s => s.id === w.specialtyId)?.name || 'غير محدد';
+            return `<tr>
+                <td>${idx+1}</td>
+                <td>${escapeHtml(w.name)}</td>
+                <td>${escapeHtml(specName)}</td>
+                <td class="actions"><i class="fas fa-edit" onclick="editWorker(${w.id})"></i> <i class="fas fa-trash-alt" onclick="deleteWorker(${w.id})"></i></td>
+            </tr>`;
+        }).join('');
+    }
+
+    function renderBooksTable(filter = '') {
+        let filtered = books.filter(b => b.title.includes(filter) || b.author.includes(filter) || b.code.includes(filter));
+        let tbody = document.querySelector('#booksTable tbody');
+        tbody.innerHTML = filtered.map((b, idx) => `
+            <tr>
+                <td>${idx+1}</td>
+                <td>${b.image ? `<img src="${b.image}" class="book-cover" alt="غلاف">` : '<i class="fas fa-book" style="font-size:30px; color:#aaa;"></i>'}</td>
+                <td>${escapeHtml(b.code)}</td>
+                <td>${escapeHtml(b.title)}</td>
+                <td>${escapeHtml(b.author)}</td>
+                <td><span class="badge" style="background:${b.available ? '#d4edda' : '#f8d7da'}">${b.available ? 'متاح' : 'مُعار'}</span></td>
+                <td class="actions"><i class="fas fa-edit" onclick="editBook(${b.id})"></i> <i class="fas fa-trash-alt" onclick="deleteBook(${b.id})"></i></td>
+            </tr>
+        `).join('');
+    }
+
+    function renderBorrowingsHistoryTable(filter = '') {
+        let rows = [];
+        borrowings.forEach(bor => {
+            let book = books.find(b => b.id === bor.bookId) || { title: 'غير معروف', code: '' };
+            let borrowerName = '';
+            if (bor.borrowerType === 'student') {
+                let s = students.find(st => st.id === bor.borrowerId);
+                borrowerName = s ? s.name : 'طالب محذوف';
+            } else {
+                let w = workers.find(wk => wk.id === bor.borrowerId);
+                borrowerName = w ? w.name : 'عامل محذوف';
+            }
+            let typeLabel = bor.borrowerType === 'student' ? 'طالب' : 'عامل';
+            let returnDateText = bor.returnDate ? formatDate(bor.returnDate) : 'لم يُرجَع';
+            let status = bor.returnDate ? 'مرتجع' : 'مستعار';
+            let bookTitle = `${book.title} (${book.code})`;
+            let borrowerFull = `${typeLabel}: ${borrowerName}`;
+            if (!bookTitle.includes(filter) && !borrowerFull.includes(filter)) return;
+            rows.push({
+                idx: rows.length+1,
+                bookTitle,
+                borrowerFull,
+                borrowDate: formatDate(bor.borrowDate),
+                returnDate: returnDateText,
+                status,
+                id: bor.id,
+                isActive: !bor.returnDate
+            });
+        });
+        let tbody = document.querySelector('#borrowingsTable tbody');
+        tbody.innerHTML = rows.map(r => `
+            <tr>
+                <td>${r.idx}</td>
+                <td>${escapeHtml(r.bookTitle)}</td>
+                <td>${escapeHtml(r.borrowerFull)}</td>
+                <td>${r.borrowDate}</td>
+                <td>${r.returnDate}</td>
+                <td><span class="badge">${r.status}</span></td>
+                <td>${r.isActive ? `<button class="warning" onclick="returnBook(${r.id})" style="padding:4px 12px;"><i class="fas fa-undo-alt"></i> إرجاع</button>` : 'ـ'}</td>
+            </tr>
+        `).join('');
+    }
+
+    // عمليات الطلاب والعمال والكتب (الإضافة والتعديل والحذف)
+    window.editStudent = (id) => {
+        let s = students.find(st => st.id === id);
+        if (!s) return;
+        let newName = prompt('تعديل الاسم', s.name);
+        if (newName) s.name = newName;
+        let newPhone = prompt('رقم الهاتف', s.phone);
+        if (newPhone) s.phone = newPhone;
+        let newGroupId = parseInt(prompt('رقم الفوج (الجديد)', s.groupId));
+        if (!isNaN(newGroupId) && groups.find(g => g.id === newGroupId)) s.groupId = newGroupId;
+        let newUnique = prompt('الرقم الخاص', s.uniqueNumber);
+        if (newUnique) s.uniqueNumber = newUnique;
+        saveAll();
+        renderStudentsTable(document.getElementById('filterStudent').value);
+        refreshBorrowUI();
+        showToast('تم تعديل الطالب', 'success');
+    };
+    window.deleteStudent = (id) => {
+        if (!confirm('حذف الطالب؟')) return;
+        if (borrowings.some(b => b.borrowerType === 'student' && b.borrowerId === id && !b.returnDate)) {
+            showToast('لديه كتب لم تُرجع', 'danger');
+            return;
+        }
+        students = students.filter(s => s.id !== id);
+        saveAll();
+        renderStudentsTable(document.getElementById('filterStudent').value);
+        refreshBorrowUI();
+        showToast('تم الحذف', 'success');
+    };
+    window.editWorker = (id) => {
+        let w = workers.find(wk => wk.id === id);
+        if (!w) return;
+        let newName = prompt('تعديل الاسم', w.name);
+        if (newName) w.name = newName;
+        let newSpecId = parseInt(prompt('رقم الاختصاص الجديد', w.specialtyId));
+        if (!isNaN(newSpecId) && specialties.find(s => s.id === newSpecId)) w.specialtyId = newSpecId;
+        saveAll();
+        renderWorkersTable(document.getElementById('filterWorker').value);
+        refreshBorrowUI();
+        showToast('تم تعديل العامل', 'success');
+    };
+    window.deleteWorker = (id) => {
+        if (!confirm('حذف العامل؟')) return;
+        if (borrowings.some(b => b.borrowerType === 'worker' && b.borrowerId === id && !b.returnDate)) {
+            showToast('لديه كتب لم تُرجع', 'danger');
+            return;
+        }
+        workers = workers.filter(w => w.id !== id);
+        saveAll();
+        renderWorkersTable(document.getElementById('filterWorker').value);
+        refreshBorrowUI();
+        showToast('تم الحذف', 'success');
+    };
+    window.editBook = (id) => {
+        let b = books.find(bo => bo.id === id);
+        if (!b) return;
+        let newTitle = prompt('عنوان جديد', b.title);
+        if (newTitle) b.title = newTitle;
+        let newAuthor = prompt('مؤلف جديد', b.author);
+        if (newAuthor) b.author = newAuthor;
+        let newCode = prompt('رقم جديد', b.code);
+        if (newCode) b.code = newCode;
+        let changeImage = confirm('تغيير الصورة؟');
+        if (changeImage) {
+            let fileInput = document.createElement('input');
+            fileInput.type = 'file';
+            fileInput.accept = 'image/*';
+            fileInput.onchange = (e) => {
+                let file = e.target.files[0];
+                if (file) {
+                    let reader = new FileReader();
+                    reader.onload = ev => { b.image = ev.target.result; saveAll(); renderBooksTable(document.getElementById('filterBook').value); showToast('تم التحديث', 'success'); };
+                    reader.readAsDataURL(file);
+                } else { saveAll(); renderBooksTable(document.getElementById('filterBook').value); showToast('تم التحديث', 'success'); }
+            };
+            fileInput.click();
+        } else {
+            saveAll();
+            renderBooksTable(document.getElementById('filterBook').value);
+            showToast('تم التحديث', 'success');
+        }
+    };
+    window.deleteBook = (id) => {
+        let book = books.find(b => b.id === id);
+        if (!book) return;
+        if (!book.available) { showToast('لا يمكن حذف كتاب مُعار', 'danger'); return; }
+        books = books.filter(b => b.id !== id);
+        borrowings = borrowings.filter(b => b.bookId !== id);
+        saveAll();
+        renderBooksTable(document.getElementById('filterBook').value);
+        renderBorrowingsHistoryTable(document.getElementById('historyFilter').value);
+        refreshBorrowUI();
+        showToast('تم حذف الكتاب', 'success');
+    };
+    window.returnBook = (borrowId) => {
+        let borrow = borrowings.find(b => b.id === borrowId);
+        if (borrow && !borrow.returnDate) {
+            borrow.returnDate = new Date().toISOString();
+            let book = books.find(b => b.id === borrow.bookId);
+            if (book) book.available = true;
+            saveAll();
+            renderBooksTable(document.getElementById('filterBook').value);
+            renderBorrowingsHistoryTable(document.getElementById('historyFilter').value);
+            refreshBorrowUI();
+            showToast('تم الإرجاع', 'success');
+        }
+    };
+
+    // إضافة الطالب والعامل والكتاب
+    document.getElementById('addStudentBtn').onclick = () => {
+        let name = document.getElementById('studentName').value.trim();
+        let groupId = parseInt(document.getElementById('studentGroupSelect').value);
+        let phone = document.getElementById('studentPhone').value.trim();
+        if (!name || isNaN(groupId)) return showToast('املأ الاسم واختر الفوج');
+        let uniqueNumber = generateUniqueNumber();
+        while (students.some(s => s.uniqueNumber === uniqueNumber)) uniqueNumber = generateUniqueNumber();
+        students.push({ id: Date.now(), uniqueNumber, name, groupId, phone });
+        saveAll();
+        renderStudentsTable('');
+        document.getElementById('studentName').value = '';
+        document.getElementById('studentPhone').value = '';
+        refreshBorrowUI();
+        showToast('تمت إضافة الطالب', 'success');
+    };
+    document.getElementById('addWorkerBtn').onclick = () => {
+        let name = document.getElementById('workerName').value.trim();
+        let specialtyId = parseInt(document.getElementById('workerSpecialtySelect').value);
+        if (!name || isNaN(specialtyId)) return showToast('املأ الاسم واختر الاختصاص');
+        workers.push({ id: Date.now(), name, specialtyId });
+        saveAll();
+        renderWorkersTable('');
+        document.getElementById('workerName').value = '';
+        refreshBorrowUI();
+        showToast('تمت إضافة العامل', 'success');
+    };
+    document.getElementById('addBookBtn').onclick = () => {
+        let title = document.getElementById('bookTitle').value.trim();
+        let author = document.getElementById('bookAuthor').value.trim();
+        let code = document.getElementById('bookCode').value.trim();
+        let fileInput = document.getElementById('bookImage');
+        if (!title || !author || !code) return showToast('املأ جميع الحقول');
+        if (books.some(b => b.code === code)) return showToast('الرقم موجود');
+        let reader = new FileReader();
+        reader.onload = e => {
+            books.push({ id: Date.now(), code, title, author, available: true, image: e.target.result });
+            saveAll();
+            renderBooksTable('');
+            document.getElementById('bookTitle').value = ''; document.getElementById('bookAuthor').value = ''; document.getElementById('bookCode').value = ''; document.getElementById('bookImage').value = '';
+            refreshBorrowUI();
+            showToast('تمت إضافة الكتاب', 'success');
+        };
+        if (fileInput.files && fileInput.files[0]) reader.readAsDataURL(fileInput.files[0]);
+        else {
+            books.push({ id: Date.now(), code, title, author, available: true, image: '' });
+            saveAll();
+            renderBooksTable('');
+            document.getElementById('bookTitle').value = ''; document.getElementById('bookAuthor').value = ''; document.getElementById('bookCode').value = ''; document.getElementById('bookImage').value = '';
+            refreshBorrowUI();
+            showToast('تمت إضافة الكتاب (بدون صورة)', 'success');
+        }
+    };
+
+    // إضافة الفوج والاختصاص
+    document.getElementById('addGroupBtn').onclick = () => {
+        let name = document.getElementById('newGroupName').value.trim();
+        if (!name) return showToast('أدخل اسم الفوج');
+        let newId = Date.now();
+        groups.push({ id: newId, name });
+        saveAll();
+        renderGroupsTable();
+        updateGroupsSelects();
+        document.getElementById('newGroupName').value = '';
+        showToast('تمت إضافة الفوج', 'success');
+    };
+    document.getElementById('addSpecialtyBtn').onclick = () => {
+        let name = document.getElementById('newSpecialtyName').value.trim();
+        if (!name) return showToast('أدخل اسم الاختصاص');
+        let newId = Date.now();
+        specialties.push({ id: newId, name });
+        saveAll();
+        renderSpecialtiesTable();
+        updateSpecialtiesSelects();
+        document.getElementById('newSpecialtyName').value = '';
+        showToast('تمت إضافة الاختصاص', 'success');
+    };
+
+    // إعدادات الإعارة
+    function refreshBorrowUI() {
+        let type = document.getElementById('borrowerType').value;
+        let groupSelect = document.getElementById('groupSpecialtySelect');
+        if (type === 'student') {
+            groupSelect.innerHTML = '<option value="">اختر فوج</option>' + groups.map(g => `<option value="${g.id}">${escapeHtml(g.name)}</option>`).join('');
+            groupSelect.onchange = () => loadPersonsByGroup(parseInt(groupSelect.value));
+        } else {
+            groupSelect.innerHTML = '<option value="">اختر اختصاص</option>' + specialties.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+            groupSelect.onchange = () => loadPersonsBySpecialty(parseInt(groupSelect.value));
+        }
+        loadAvailableBooks();
+        if (groupSelect.value) groupSelect.onchange();
+    }
+
+    function loadPersonsByGroup(groupId) {
+        let personSelect = document.getElementById('personSelect');
+        if (!groupId) { personSelect.innerHTML = '<option>-- اختر فوج أولا --</option>'; return; }
+        let filtered = students.filter(s => s.groupId === groupId);
+        personSelect.innerHTML = filtered.map(s => `<option value="student_${s.id}">${escapeHtml(s.name)} (${s.uniqueNumber})</option>`).join('');
+        if (filtered.length === 0) personSelect.innerHTML = '<option>لا يوجد طلاب</option>';
+    }
+    function loadPersonsBySpecialty(specialtyId) {
+        let personSelect = document.getElementById('personSelect');
+        if (!specialtyId) { personSelect.innerHTML = '<option>-- اختر اختصاص أولا --</option>'; return; }
+        let filtered = workers.filter(w => w.specialtyId === specialtyId);
+        personSelect.innerHTML = filtered.map(w => `<option value="worker_${w.id}">${escapeHtml(w.name)}</option>`).join('');
+        if (filtered.length === 0) personSelect.innerHTML = '<option>لا يوجد عمال</option>';
+    }
+    function loadAvailableBooks() {
+        let available = books.filter(b => b.available);
+        let bookSelect = document.getElementById('bookSelect');
+        bookSelect.innerHTML = available.map(b => `<option value="${b.id}">${escapeHtml(b.title)} (${escapeHtml(b.code)})</option>`).join('');
+        if (available.length === 0) bookSelect.innerHTML = '<option disabled>لا توجد كتب متاحة</option>';
+    }
+
+    document.getElementById('confirmBorrowBtn').onclick = () => {
+        let type = document.getElementById('borrowerType').value;
+        let groupVal = document.getElementById('groupSpecialtySelect').value;
+        let personVal = document.getElementById('personSelect').value;
+        let bookId = document.getElementById('bookSelect').value;
+        if (!groupVal || !personVal || !bookId) return showToast('اختر جميع الحقول');
+        let parts = personVal.split('_');
+        if (parts.length !== 2) return;
+        let borrowerId = parseInt(parts[1]);
+        let book = books.find(b => b.id == bookId);
+        if (!book || !book.available) return showToast('الكتاب غير متاح');
+        borrowings.push({ id: Date.now(), bookId: book.id, borrowerType: type, borrowerId, borrowDate: new Date().toISOString(), returnDate: null });
+        book.available = false;
+        saveAll();
+        renderBorrowingsHistoryTable(document.getElementById('historyFilter').value);
+        renderBooksTable(document.getElementById('filterBook').value);
+        refreshBorrowUI();
+        showToast('تمت الإعارة', 'success');
+    };
+
+    // فلاتر
+    document.getElementById('filterStudent').addEventListener('input', e => renderStudentsTable(e.target.value));
+    document.getElementById('resetFilterStudent').onclick = () => { document.getElementById('filterStudent').value=''; renderStudentsTable(''); };
+    document.getElementById('filterWorker').addEventListener('input', e => renderWorkersTable(e.target.value));
+    document.getElementById('resetFilterWorker').onclick = () => { document.getElementById('filterWorker').value=''; renderWorkersTable(''); };
+    document.getElementById('filterBook').addEventListener('input', e => renderBooksTable(e.target.value));
+    document.getElementById('resetFilterBook').onclick = () => { document.getElementById('filterBook').value=''; renderBooksTable(''); };
+    document.getElementById('historyFilter').addEventListener('input', e => renderBorrowingsHistoryTable(e.target.value));
+
+    // التقارير
+    async function generateReport(periodName, filterCallback) {
+        let filtered = borrowings.filter(filterCallback);
+        if (filtered.length === 0) { showToast(`لا توجد إعارات في ${periodName}`, 'info'); return; }
+        let reportDiv = document.createElement('div');
+        reportDiv.dir = 'rtl';
+        reportDiv.style.fontFamily = 'Arial';
+        reportDiv.innerHTML = `
+            <h2 style="text-align:center;">تقرير الإعارات - ${periodName}</h2>
+            <p style="text-align:center;">تاريخ الطباعة: ${formatDate(new Date())}</p>
+            <table style="width:100%; border-collapse:collapse;">
+                <thead><tr style="background:#3498db; color:white;"><th>#</th><th>الكتاب</th><th>المستعير</th><th>تاريخ الإعارة</th><th>تاريخ الإرجاع</th></tr></thead>
+                <tbody>
+                    ${filtered.map((bor,idx) => {
+                        let book = books.find(b=>b.id===bor.bookId) || {title:'?',code:''};
+                        let borrowerTxt = bor.borrowerType==='student' ? `طالب: ${students.find(s=>s.id===bor.borrowerId)?.name || 'محذوف'}` : `عامل: ${workers.find(w=>w.id===bor.borrowerId)?.name || 'محذوف'}`;
+                        return `<tr><td>${idx+1}</td><td>${book.title} (${book.code})</td><td>${borrowerTxt}</td><td>${formatDate(bor.borrowDate)}</td><td>${bor.returnDate ? formatDate(bor.returnDate) : 'لم يرجع'}</td></tr>`;
+                    }).join('')}
+                </tbody>
+            </table>
+        `;
+        html2pdf().set({ margin:0.5, filename:`report_${periodName}.pdf`, html2canvas:{scale:2}, jsPDF:{unit:'in', format:'a4'} }).from(reportDiv).save();
+        showToast(`تم تصدير التقرير ${periodName}`, 'success');
+    }
+    function isToday(d) { let t=new Date(); return d.getDate()===t.getDate() && d.getMonth()===t.getMonth() && d.getFullYear()===t.getFullYear(); }
+    function isThisWeek(d) { let now=new Date(); let start=new Date(now.setDate(now.getDate()-now.getDay())); let end=new Date(now.setDate(now.getDate()-now.getDay()+6)); return d>=start && d<=end; }
+    function isThisMonth(d) { let now=new Date(); return d.getMonth()===now.getMonth() && d.getFullYear()===now.getFullYear(); }
+    function isThisYear(d) { let now=new Date(); return d.getFullYear()===now.getFullYear(); }
+    document.getElementById('printDailyReport').onclick = () => generateReport('اليومي', b=>isToday(new Date(b.borrowDate)));
+    document.getElementById('printWeeklyReport').onclick = () => generateReport('الأسبوعي', b=>isThisWeek(new Date(b.borrowDate)));
+    document.getElementById('printMonthlyReport').onclick = () => generateReport('الشهري', b=>isThisMonth(new Date(b.borrowDate)));
+    document.getElementById('printYearlyReport').onclick = () => generateReport('السنوي', b=>isThisYear(new Date(b.borrowDate)));
+
+    // الساعة
+    function updateClock() { let now=new Date(); document.getElementById('clockTime').innerText=now.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}); document.getElementById('clockDate').innerText=formatDate(now); }
+    updateClock(); setInterval(updateClock,1000);
+
+    // تبديل الألسنة
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.tab-content').forEach(tab=>tab.classList.remove('active'));
+        document.getElementById(btn.getAttribute('data-tab')).classList.add('active');
+    }));
+
+    // بدء التشغيل
+    function init() {
+        loadData();
+        if (groups.length === 0) groups = [{id:1,name:'علوم الحاسوب'},{id:2,name:'الرياضيات'}];
+        if (specialties.length === 0) specialties = [{id:1,name:'مكتبي'},{id:2,name:'مشرف تقني'}];
+        if (students.length === 0) students.push({ id:1, uniqueNumber:'100001', name:'أحمد الطالب', groupId:1, phone:'0500000000' });
+        if (workers.length === 0) workers.push({ id:1, name:'خالد العامل', specialtyId:1 });
+        if (books.length === 0) books.push({ id:1, code:'B001', title:'مقدمة في البرمجة', author:'جون دو', available:true, image:'' });
+        saveAll();
+        renderGroupsTable();
+        renderSpecialtiesTable();
+        updateGroupsSelects();
+        updateSpecialtiesSelects();
+        renderStudentsTable('');
+        renderWorkersTable('');
+        renderBooksTable('');
+        renderBorrowingsHistoryTable('');
+        refreshBorrowUI();
+    }
+    init();
+</script>
+</body>
+</html>
